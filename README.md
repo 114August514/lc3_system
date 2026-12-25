@@ -83,29 +83,23 @@ LC3-System/
 ### 前置要求
 
 * **C++ Compiler**: GCC/Clang/MSVC (支持 C++17)
-* **CMake**: 3.15+
-* **Python**: 3.11+ (低版本需安装 `tomli`)
+* **CMake**: 3.31+
+* **Python**: 3.11+
 
 ### 编译步骤
 
 ```bash
-# 创建构建目录
-mkdir build && cd build
-
-# 生成构建文件
-cmake ..
-
-# 编译
-# make          # Linux 用户使用
-cmake --build . # Windows 用户使用
-
-# 虽然本人用的是 clion 来帮助直接编译的
+# 在项目根目录构建（Linux 或 Windows 单配置生成器，例如 MinGW）
+cmake -S . -B build
+cmake --build build
 ```
 
 构建完成后，将在 `cmake-build-debug/`(或 `build/`) 目录下生成：
 
 * `lc3_asm`: 汇编器可执行文件
 * `lc3_sim`: 模拟器可执行文件
+
+Windows 下文件名带 `.exe`。测试运行器会选择包含两个可执行文件的 `cmake-build-debug/` 或 `build/`；其他构建目录布局未在此路径中支持。
 
 ---
 
