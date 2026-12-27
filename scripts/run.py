@@ -28,10 +28,6 @@ def run_suite(
     ) -> tuple[int, int]:                       # 输出：(passed_count, total_run_count)
     """通用的测试套件运行逻辑"""
     # 1. 加载配置文件
-    if not os.path.exists(config_file):
-        print(f"{utils.Colors.WARN}[Warning] Config not found: {config_file}{utils.Colors.ENDC}")
-        return 0, 0
-
     raw_cases = utils.load_toml(config_file)
     if not raw_cases:
         return 0, 0
@@ -113,46 +109,40 @@ def main() -> int:
     total_pass = 0
     total_run = 0
 
-    # c.3 调度汇编器测试
-    if args.asm or args.all:
-        passed, total = run_suite(
-            suite_name = "Assembler Tests",
-            config_file = os.path.join(env.CONFIG_DIR, "test_asm.toml"),
-            ModelClass = models.AsmCase,
-            RunnerClass = core.AssemblerRunner,
-            filter = args.filter 
-        )
-
-        total_pass += passed
-        total_run += total
-
-    # c.4 调度模拟器测试
-    if args.sim or args.all:
-        passed, total = run_suite(
-            suite_name="Simulator Tests",
-            config_file=os.path.join(env.CONFIG_DIR, "test_sim.toml"),
-            ModelClass=models.SimCase,
-            RunnerClass=core.SimulatorRunner,
-            filter=args.filter,
-        )
-
-        total_pass += passed
-        total_run += total
-
-    # c.5 调度集成测试
-    if args.integ or args.all:
-        passed, total = run_suite(
-            suite_name="Integration Tests",
-            config_file=os.path.join(env.CONFIG_DIR, "test_integ.toml"),
-            ModelClass=models.IntegrationCase,
-            RunnerClass=core.IntegrationRunner,
-            filter=args.filter,
-        )
-
+    # c.3 调度已选中的测试套件，配置错误不能被其他成功套件掩盖。
+    suites = [
+        (args.asm or args.all, "Assembler Tests", "test_asm.toml",
+         models.AsmCase, core.AssemblerRunner),
+        (args.sim or args.all, "Simulator Tests", "test_sim.toml",
+         models.SimCase, core.SimulatorRunner),
+        (args.integ or args.all, "Integration Tests", "test_integ.toml",
+         models.IntegrationCase, core.IntegrationRunner),
+    ]
+    config_errors = 0
+    for selected, suite_name, filename, model, runner in suites:
+        if not selected:
+            continue
+        try:
+            passed, total = run_suite(
+                suite_name, os.path.join(env.CONFIG_DIR, filename),
+                model, runner, args.filter,
+            )
+        except utils.ConfigError as exc:
+            config_errors += 1
+            print(f"{utils.Colors.FAIL}[Config Error] {suite_name}: {exc}"
+                  f"{utils.Colors.ENDC}", file=sys.stderr)
+            continue
         total_pass += passed
         total_run += total
 
     # d 评估与报告
+    if config_errors:
+        print(f"Test run incomplete: {config_errors} selected suite(s) could not be loaded.",
+              file=sys.stderr)
+        if total_run:
+            print(f"Executed tests: {total_pass}/{total_run} Passed (incomplete).")
+        return 1
+
     if total_run == 0:
         print("No tests found.")
         return 0
