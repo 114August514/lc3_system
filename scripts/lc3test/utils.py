@@ -46,18 +46,22 @@ def ensure_dir(dir: str):
     if not os.path.exists(dir):
         os.makedirs(dir)
 
-def load_toml(path: str) -> list[dict]:
-    """加载 toml 配置文件，并提取 case 列表"""
-    if not os.path.exists(path):
-        return {}
+class ConfigError(ValueError):
+    """测试配置无法读取、解析或不符合基本结构。"""
 
+
+def load_toml(path: str) -> list[dict]:
+    """加载 TOML case 列表；读取或解析失败不能当作空测试套件。"""
     try:
         with open(path, "rb") as f:
             data = tomllib.load(f)
-            return data.get("case", [])
-        
-    except Exception:
-        return []
+    except (OSError, ValueError) as exc:
+        raise ConfigError(f"{path}: {exc}") from exc
+
+    cases = data.get("case")
+    if not isinstance(cases, list) or any(not isinstance(case, dict) for case in cases):
+        raise ConfigError(f"{path}: expected a case array (e.g. [[case]])")
+    return cases
 
 # ===============================
 # 3. 转换文件格式
